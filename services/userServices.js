@@ -1,0 +1,166 @@
+
+import {encrypt, decrypt} from '../utils/encrypt.js';
+import db  from '../utils/firestoreClient.js';
+
+
+function login(username, password) {
+    return db.collection('users').where('username', '==', username).get()
+    .then((snapshot) => {
+        if (snapshot.empty) {
+            throw new Error('User not found');
+        }
+
+        const user = snapshot.docs[0].data();
+        const decryptedPassword = decrypt(user.password);
+
+        if (decryptedPassword !== password) {
+            throw new Error('Invalid credentials');
+        }
+
+        //return user id
+        return snapshot.docs[0].id;
+    })
+    .catch((error) => {
+        throw error;
+    });
+}
+
+
+function logout() {
+    return;
+}
+
+async function register(username, password, phone_number, device_id) {
+    // Encrypt the user data
+    const data = {
+      username: username,
+      password: encrypt(password),
+      phone_number: encrypt(phone_number),
+      device_id: device_id 
+    };
+    return db.collection('users').add(data)
+    .then((docRef) => {
+      console.log('Document written with ID: ', docRef.id);
+    })
+    .catch((error) => {
+      console.error('Error adding document: ', error);
+    });
+}
+
+
+function getDevices(user_id) {
+    return db.collection('users').doc(user_id).get()
+        .then((doc) => {
+            if (!doc.exists) {
+                throw new Error('User not found');
+            }
+            const userData = doc.data();
+           return userData.device_id;
+            
+        })
+        .catch((error) => {
+            console.error('Error getting devices: ', error);
+        });
+}
+
+function getUserInfo(id) {
+    db.collection('users').doc(id).get()
+      //decrypt the data
+    .then((doc) => {
+        if (!doc.exists) {
+            throw new Error('User not found');
+        }
+        const userData = doc.data();
+        return {
+            username: decrypt(userData.username),
+            phone_number: decrypt(userData.phone_number)
+        };
+
+    })
+  
+  }
+async function changePassword(user_id, newPassword) {
+    try {
+      const userRef = db.collection('users').doc(user_id);
+      const user = await userRef.get();
+      if (!user.exists) {
+        throw new Error('User not found');
+      }
+  
+      await userRef.update({
+        password: encrypt(newPassword)
+      });
+    } catch (error) {
+      console.error('Error changing password: ', error);
+      throw new Error('Error changing password');
+    }
+
+}
+async function changePhoneNumber(user_id, newPhoneNumber) {
+    try {
+      const userRef = db.collection('users').doc(user_id);
+      const user = await userRef.get();
+      if (!user.exists) {
+        throw new Error('User not found');
+      }
+  
+      await userRef.update({
+        phone_number: encrypt(newPhoneNumber)
+      });
+    } catch (error) {
+      console.error('Error changing phone number: ', error);
+      throw new Error('Error changing phone number');
+    }
+}
+
+async function getPhoneNumber(device_id) {
+    try {
+      const snapshot = await db.collection('users').where('device_id', '==' , device_id).get();
+      if (snapshot.empty) {
+      
+        return null;
+      }
+      
+      let phoneNumber = null;
+      snapshot.forEach(doc => {
+        const userData = doc.data();
+        phoneNumber = decrypt(userData.phone_number);
+      });
+  
+      return phoneNumber;
+    } catch (error) {
+      console.error('Error getting phone number: ', error);
+      throw new Error('Error getting phone number');
+    }
+  }
+  async function getUserProfile(user_id) {
+    try {
+      const userRef = db.collection('users').doc(user_id);
+      const user = await userRef.get();
+      if (!user.exists) {
+        throw new Error('User not found');
+      }
+  
+      const userData = user.data();
+      console.log(decrypt(userData.username),decrypt(userData.phone_number,userData.device_id));
+      return {
+        username: decrypt(userData.username),
+        phone_number: decrypt(userData.phone_number),
+        device_id: userData.device_id
+        
+      };
+    } catch (error) {
+      console.error('Error getting user profile: ', error);
+      throw new Error('Error getting user profile');
+    }
+  }
+export default {
+    getPhoneNumber,
+    getDevices,
+    register,
+    login, 
+    logout,
+    changePhoneNumber,
+    changePassword,
+    getUserProfile,
+}
