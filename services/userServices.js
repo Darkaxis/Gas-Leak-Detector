@@ -9,8 +9,10 @@ function login(username, password) {
         if (snapshot.empty) {
             throw new Error('User not found');
         }
-
+        
         const user = snapshot.docs[0].data();
+        user.isAdmin = snapshot.docs[0].data().isAdmin || false;
+        // Decrypt the password
         const decryptedPassword = decrypt(user.password);
 
         if (decryptedPassword !== password) {
@@ -36,7 +38,8 @@ async function register(username, password, phone_number, device_id) {
       username: username,
       password: encrypt(password),
       phone_number: encrypt(phone_number),
-      device_id: device_id 
+      device_id: device_id,
+      isAdmin: false
     };
     return db.collection('users').add(data)
     .then((docRef) => {
@@ -55,6 +58,7 @@ function getDevices(user_id) {
                 throw new Error('User not found');
             }
             const userData = doc.data();
+            
            return userData.device_id;
             
         })
@@ -154,7 +158,24 @@ async function getPhoneNumber(device_id) {
       throw new Error('Error getting user profile');
     }
   }
-export default {
+
+
+    async function isAdmin(user_id) {
+    try {
+      const userDoc = await db.collection('users').doc(user_id).get();
+      if (!userDoc.exists) {
+        return false;
+      }
+      const userData = userDoc.data();
+      return userData.isAdmin === true;
+    } catch (error) {
+      console.error('Error checking admin status:', error);
+      return false;
+    }
+  }
+  
+  // Add to exports
+  export default {
     getPhoneNumber,
     getDevices,
     register,
@@ -162,5 +183,7 @@ export default {
     logout,
     changePhoneNumber,
     changePassword,
+    getUserInfo,
     getUserProfile,
-}
+    isAdmin
+  };

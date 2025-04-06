@@ -1,7 +1,109 @@
 import express from 'express'; 
 import jwt from 'jsonwebtoken';
+import monitorServices from '../services/monitorServices.js';
 const router = express.Router();
 import userServices from '../services/userServices.js';
+
+
+const isAdmin = async (req, res, next) => {
+  const token = req.headers['authorization'];
+  if (!token) {
+    return res.status(401).send('No token provided');
+  }
+
+  try {
+    const decoded = jwt.decode(token.replace('Bearer ', ''));
+    const user_id = decoded.user;
+    const isAdminUser = await userServices.isAdmin(user_id);
+    
+    if (!isAdminUser) {
+      return res.status(403).send('Access denied');
+    }
+    next();
+  } catch (error) {
+    return res.status(401).send('Invalid token');
+  }
+};
+
+// Admin Routes
+router.get('/admin/devices/status', isAdmin, async (req, res) => {
+  try {
+    const devices = await monitorServices.getAllDevices();
+    const deviceStatus = await Promise.all(
+      devices.filter(device => device && device.device_id).map(async (device) => {
+        const latestData = await monitorServices.getLatestData(device.device_id);
+        const settings = await monitorServices.getDeviceSettings(device.device_id);
+        return {
+          device_id: device.device_id,
+          username: device.username || 'Unknown',
+          latest_reading: latestData,
+          settings: settings,
+          status: latestData ? (latestData.gas_level > 1000 ? 'ALERT' : 'NORMAL') : 'NO_DATA'
+        };
+      })
+    );
+   
+    res.json(deviceStatus);
+  } catch (error) {
+    console.error('Error getting device status:', error);
+    res.status(500).send('Error getting device status');
+  }
+});
+
+router.get('/admin/leaks', isAdmin, async (req, res) => {
+  try {
+    const devices = await monitorServices.getAllDevices();
+    const leakHistory = await Promise.all(
+
+      devices.filter(device => device && device.device_id).map(async (device) => {
+        const data = await monitorServices.getDataByDevice(device.device_id, 100);
+        const leaks = data.filter(reading => reading.gas_level > 1000);
+        return {
+          device_id: device.device_id,
+          username: device.username || 'Unknown',
+          leak_count: leaks.length,
+          leaks: leaks
+        };
+      })
+    );
+    
+    res.json(leakHistory);
+  } catch (error) {
+    console.error('Error getting leak history:', error);
+    res.status(500).send('Error getting leak history');
+  }
+});
+
+router.get('/admin/stats', isAdmin, async (req, res) => {
+  try {
+    const devices = await monitorServices.getAllDevices();
+    const stats = {
+      total_devices: devices.length,
+      active_devices: 0,
+      devices_in_alert: 0,
+      total_leaks_24h: 0
+    };
+
+    await Promise.all(
+      devices.map(async (device) => {
+        const latestData = await monitorServices.getLatestData(device.device_id);
+        if (latestData) {
+          stats.active_devices++;
+          if (latestData.gas_level > 1000) {
+            stats.devices_in_alert++;
+          }
+        }
+      })
+    );
+
+    res.json(stats);
+  } catch (error) {
+    console.error('Error getting statistics:', error);
+    res.status(500).send('Error getting statistics');
+  }
+});
+
+
 
 
 router.post('/register', (req, res) => {
@@ -48,19 +150,24 @@ router.put('/update/password', (req, res) => {
 });
 router.post('/login', async (req, res) => {
   const { username, password } = req.body;
-  console.log("Login");
+  
   if (!username || !password) {
       return res.status(400).send('Missing parameters');
   }
 
   try {
       const user = await userServices.login(username, password);
-      //token is the user id
+      console.log(user);
       const token = jwt.sign({ user }, process.env.JWT_SECRET);
-      //
+      const isAdminUser = await userServices.isAdmin(user);
       
-      res.send(token);
+      // Return both token and isAdmin status
+      res.json({
+          token: token,
+          isAdmin: isAdminUser
+      });
   } catch (error) {
+      console.error('Login error:', error);
       res.status(500).send('Error logging in');
   }
 });
