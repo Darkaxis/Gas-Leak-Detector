@@ -173,9 +173,27 @@ async function getPhoneNumber(device_id) {
       return false;
     }
   }
+  async function getUserByDevice(device_id) {
+    try {
+      const snapshot = await db.collection('users').where('device_id', '==', device_id).get();
+      if (snapshot.empty) {
+        return null;
+      }
   
+      let user = null;
+      snapshot.forEach(doc => {
+        user = doc.data();
+      });
+      return user;
+    } catch (error) {
+      console.error('Error getting user by device ID:', error);
+      throw new Error('Error getting user by device ID');
+    }
+    
+  }
   // Add to exports
   export default {
+    getUserByDevice,
     getPhoneNumber,
     getDevices,
     register,

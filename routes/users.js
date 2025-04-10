@@ -6,7 +6,9 @@ import userServices from '../services/userServices.js';
 
 
 const isAdmin = async (req, res, next) => {
+  
   const token = req.headers['authorization'];
+  console.log(token);
   if (!token) {
     return res.status(401).send('No token provided');
   }
@@ -53,14 +55,18 @@ router.get('/admin/devices/status', isAdmin, async (req, res) => {
 router.get('/admin/leaks', isAdmin, async (req, res) => {
   try {
     const devices = await monitorServices.getAllDevices();
+    
+    //find the usernames for each device id
     const leakHistory = await Promise.all(
 
       devices.filter(device => device && device.device_id).map(async (device) => {
         const data = await monitorServices.getDataByDevice(device.device_id, 100);
-        const leaks = data.filter(reading => reading.gas_level > 1000);
+        const username = await userServices.getUserByDevice(device.device_id);
+        const leaks = parseInt(data.filter(reading => reading.gas_level > 1000));
+
         return {
           device_id: device.device_id,
-          username: device.username || 'Unknown',
+          username: username.username || 'Unknown',
           leak_count: leaks.length,
           leaks: leaks
         };

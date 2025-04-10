@@ -54,8 +54,7 @@ async function getData() {
   }
 }
 
-
-async function getDataByDevice(device_id, limit = 20) {
+async function getDataByDevice(device_id, limit = 24) {
   try {
     // Validate device_id
     if (!device_id) {
@@ -64,13 +63,44 @@ async function getDataByDevice(device_id, limit = 20) {
     }
 
     console.log('Querying data for device:', device_id);
+    
+    // Get all data for the past 24 hours first
+    const endTime = new Date();
+    const startTime = new Date(endTime);
+    startTime.setHours(startTime.getHours() - 24);
+    
     const snapshot = await db.collection('sensorData')
       .where('device_id', '==', device_id)
+      .where('date', '>=', startTime.toISOString())
+      .where('date', '<=', endTime.toISOString())
       .orderBy('date', 'desc')
-      .limit(limit)
       .get();
 
-    return snapshot.docs.map(doc => doc.data());
+    if (snapshot.empty) {
+      return [];
+    }
+
+    // Group data by hour and get the highest reading per hour
+    const hourlyData = {};
+    
+    snapshot.docs.forEach(doc => {
+      const data = doc.data();
+      const date = new Date(data.date);
+      // Create hourly bucket key (YYYY-MM-DD-HH)
+      const hourKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}-${String(date.getHours()).padStart(2, '0')}`;
+      
+      if (!hourlyData[hourKey] || hourlyData[hourKey].gas_level < data.gas_level) {
+        hourlyData[hourKey] = data;
+      }
+    });
+
+    // Convert to array and sort by date (newest first)
+    const result = Object.values(hourlyData).sort((a, b) => 
+      new Date(b.date) - new Date(a.date)
+    );
+    
+    // Limit results if needed
+    return result.slice(0, Math.min(result.length, limit));
   } catch (error) {
     console.error('Error getting documents:', error);
     throw new Error('Error getting documents');

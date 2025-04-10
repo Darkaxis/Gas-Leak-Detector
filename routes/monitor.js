@@ -26,6 +26,7 @@ router.get('/data', (req, res) => {
       .then((data) => res.send(data))
       .catch((error) => res.status(500).send('Error getting data'));
   });
+  
   router.get('/data/user', async (req, res) => {
     // Get the token from the authorization header
     const token = req.headers['authorization'];
