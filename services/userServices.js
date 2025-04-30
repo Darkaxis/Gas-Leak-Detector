@@ -34,6 +34,13 @@ function logout() {
 
 async function register(username, password, phone_number, device_id) {
     // Encrypt the user data
+
+    //check if username exists
+    const snapshot = await db.collection('users').where('username', '==', username).get();
+    if (!snapshot.empty) {
+        throw new Error('Username already exists');
+    }
+    
     const data = {
       username: username,
       password: encrypt(password),
@@ -118,24 +125,34 @@ async function changePhoneNumber(user_id, newPhoneNumber) {
 }
 
 async function getPhoneNumber(device_id) {
-    try {
-      const snapshot = await db.collection('users').where('device_id', '==' , device_id).get();
-      if (snapshot.empty) {
-      
-        return null;
-      }
-      
-      let phoneNumber = null;
-      snapshot.forEach(doc => {
-        const userData = doc.data();
-        phoneNumber = decrypt(userData.phone_number);
-      });
-  
-      return phoneNumber;
-    } catch (error) {
-      console.error('Error getting phone number: ', error);
-      throw new Error('Error getting phone number');
+  try {
+    if (!device_id) {
+      console.log('Invalid device_id provided');
+      return [];
     }
+
+    const snapshot = await db.collection('users').where('device_id', '==', device_id).get();
+    
+    if (snapshot.empty) {
+      console.log(`No users found with device_id: ${device_id}`);
+      return [];
+    }
+    
+    const phoneNumbers = [];
+    
+    snapshot.forEach(doc => {
+      const userData = doc.data();
+      if (userData.phone_number) {
+        phoneNumbers.push(decrypt(userData.phone_number));
+      }
+    });
+
+    console.log(`Found ${phoneNumbers.length} phone numbers for device: ${device_id}`);
+    return phoneNumbers;
+  } catch (error) {
+    console.error('Error getting phone numbers: ', error);
+    throw new Error('Error getting phone numbers');
+  }
   }
   async function getUserProfile(user_id) {
     try {

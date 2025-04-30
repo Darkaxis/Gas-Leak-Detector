@@ -1,4 +1,3 @@
-
 import dotenv from 'dotenv';
 import axios from 'axios';
 
@@ -41,31 +40,38 @@ class Semaphore {
 
 const smsSemaphore = new Semaphore(1); // Allow only one SMS to be sent at a time
 
-async function sendSmsAlert(alertPhoneNumber) {
+async function sendSmsAlert(alertPhoneNumber, settings, gasLevel) {
+  if (!alertPhoneNumber) {
+    console.error('Invalid phone number provided for SMS alert');
+    return;
+  }
+  
   await smsSemaphore.acquire();
   try {
+    // Determine message based on settings
+    let message = "ALERT: Gas leak detected! Gas level: " + gasLevel + " ppm.";
+    
+    // Check if settings exist and customize message accordingly
+    if (settings) {
+      if (settings.valve === true && settings.breaker === true) {
+        message += " Gas valve and circuit breaker have been automatically turned OFF for safety.";
+      } else if (settings.valve === true) {
+        message += " Gas valve has been turned OFF.";
+      } else if (settings.breaker === true) {
+        message += " Circuit breaker has been turned OFF.";
+      } else {
+        message += "";
+      }
+    } else {
+      message += " Please check your device status and take necessary precautions.";
+    }
+    
     const response = await axios.post('https://api.semaphore.co/api/v4/messages', {
       apikey: semaphoreApiKey,
       number: alertPhoneNumber,
-      message: "A Gas leak has been detected. Please take necessary precautions. Circuit Breaker and Gas Valve will be automatically turned off",
+      message: message,
       sendername: 'GasLeakSafe'
     });
-
-    // const message = {
-    //   sender_id: "PhilSMS",
-    //   recipient: alertPhoneNumber,
-    //   message: "A Gas leak has been detected. Please take necessary precautions. Circuit Breaker and Gas Valve will be automatically turned off."
-    // };
-
-   
-    // const response = await fetch('https://app.philsms.com/api/v3/sms/send', {
-    //   method: 'POST',
-    //   headers: {
-    //     "Content-Type": "application/json",
-    //     "Authorization": `Bearer ${process.env.PHIL_SMS_API_KEY}`
-    //   },
-    //   body: JSON.stringify(message)
-    // });
 
     const data = await response.json();
     console.log('SMS alert sent to:', alertPhoneNumber, 'Response:', data);

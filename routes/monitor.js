@@ -51,9 +51,9 @@ router.get('/data', (req, res) => {
       const device_id = await userServices.getDevices(user_id);
       console.log(`Device ID: ${device_id}`);
 
-      monitorService.getDataByDevice(device_id,20)
+      monitorService.getDataByDevice(device_id)
         .then((data) => {
-            //console.log('Fetched data:', JSON.stringify(data, null, 2));
+            console.log('Fetched data:', JSON.stringify(data, null, 2));
             res.send(data);
         })
         .catch((error) => {
@@ -88,7 +88,6 @@ router.get('/data', (req, res) => {
   router.post('/settings', async (req, res) => {
     const device_id = req.body.device_id;
     console.log(req.body);
-      
       console.log(`Device ID: ${device_id}`);
     monitorService.getDeviceSettings(device_id)
       .then((data) => res.send(data))
@@ -112,7 +111,6 @@ router.get('/data', (req, res) => {
       if (!user_id) {
         return res.status(400).send('Invalid token');
       }
-    
       // Get device ID from user ID
       const device_id = await userServices.getDevices(user_id);
       console.log(`Device ID: ${device_id}`);

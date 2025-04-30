@@ -1,4 +1,3 @@
-
 import dotenv from 'dotenv';
 import { encrypt, decrypt } from '../utils/encrypt.js';
 import db  from '../utils/firestoreClient.js';
@@ -23,10 +22,15 @@ async function saveData(date, device_id, gas_level) {
   console.log("Data received: Gas level: ", gas_level);
   if (gas_level > 1000) {
   console.log('Gas leak detected! Sending SMS alert...');
-  //send SMS alert
+  
   const phone_number = await userServices.getPhoneNumber(device_id);
+  for (let i = 0; i < phone_number.length; i++) {
+    const settings = await getDeviceSettings(device_id);
+    await semaphore.sendSmsAlert(phone_number[i], settings, gas_level);
+
+  }
   console.log('Phone number:', phone_number);
-  await semaphore.sendSmsAlert(phone_number);
+ 
 
   
   }
@@ -56,7 +60,6 @@ async function getData() {
 
 async function getDataByDevice(device_id, limit = 24) {
   try {
-    // Validate device_id
     if (!device_id) {
       console.error('Invalid device_id:', device_id);
       return [];
@@ -64,49 +67,106 @@ async function getDataByDevice(device_id, limit = 24) {
 
     console.log('Querying data for device:', device_id);
     
-    // Get all data for the past 24 hours first
+    // First, get the absolute latest data point regardless of time window
+    const latestSnapshot = await db.collection('sensorData')
+      .where('device_id', '==', device_id)
+      .orderBy('date', 'desc')
+      .limit(1)
+      .get();
+    
+    let latestData = null;
+    let latestDate = null;
+    
+    if (!latestSnapshot.empty) {
+      latestData = latestSnapshot.docs[0].data();
+      latestDate = new Date(latestData.date);
+      console.log('Latest data point:', latestData);
+    } else {
+      console.log('No data found for device:', device_id);
+      return [];
+    }
+    
+    // Then get hourly data for the past 24 hours
     const endTime = new Date();
     const startTime = new Date(endTime);
     startTime.setHours(startTime.getHours() - 24);
     
-    const snapshot = await db.collection('sensorData')
+    // Skip the latest data point in our query if it falls within the time window
+    let hourlyQuery = db.collection('sensorData')
       .where('device_id', '==', device_id)
       .where('date', '>=', startTime.toISOString())
-      .where('date', '<=', endTime.toISOString())
-      .orderBy('date', 'desc')
-      .get();
+      .where('date', '<', latestData.date) // Exclude the latest point
+      .orderBy('date', 'desc');
+      
+    const snapshot = await hourlyQuery.get();
 
-    if (snapshot.empty) {
-      return [];
-    }
-
-    // Group data by hour and get the highest reading per hour
-    const hourlyData = {};
+    // Prepare result array with latest data as first element
+    const result = [latestData];
+    
+    // Process the rest of the data by hour
+    const hourlyStats = {};
     
     snapshot.docs.forEach(doc => {
       const data = doc.data();
       const date = new Date(data.date);
-      // Create hourly bucket key (YYYY-MM-DD-HH)
       const hourKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}-${String(date.getHours()).padStart(2, '0')}`;
       
-      if (!hourlyData[hourKey] || hourlyData[hourKey].gas_level < data.gas_level) {
-        hourlyData[hourKey] = data;
+      // Skip if this is the same hour as the latest data
+      if (latestDate && 
+          latestDate.getFullYear() === date.getFullYear() &&
+          latestDate.getMonth() === date.getMonth() &&
+          latestDate.getDate() === date.getDate() &&
+          latestDate.getHours() === date.getHours()) {
+        return;
+      }
+      
+      // Initialize if first reading for this hour
+      if (!hourlyStats[hourKey]) {
+        hourlyStats[hourKey] = {
+          sum: 0,
+          count: 0,
+          date: data.date,
+          device_id: data.device_id
+        };
+      }
+      
+      // Add to sum and increment count
+      const gasLevel = parseInt(data.gas_level);
+      if (!isNaN(gasLevel)) {
+        hourlyStats[hourKey].sum += gasLevel;
+        hourlyStats[hourKey].count++;
       }
     });
 
-    // Convert to array and sort by date (newest first)
-    const result = Object.values(hourlyData).sort((a, b) => 
+    // Calculate hourly averages and add to result
+    Object.keys(hourlyStats).forEach(hourKey => {
+      const stats = hourlyStats[hourKey];
+      if (stats.count > 0) {
+        result.push({
+          date: stats.date,
+          device_id: stats.device_id,
+          gas_level: Math.round(stats.sum / stats.count),
+          is_average: true
+        });
+      }
+    });
+    
+    // Sort by date (newest first), but keep the latest data point as the absolute first
+    const latestPoint = result[0];
+    const remainingPoints = result.slice(1).sort((a, b) => 
       new Date(b.date) - new Date(a.date)
     );
     
+    // Reassemble with latest point first
+    const sortedResult = [latestPoint, ...remainingPoints];
+    
     // Limit results if needed
-    return result.slice(0, Math.min(result.length, limit));
+    return sortedResult.slice(0, Math.min(sortedResult.length, limit));
   } catch (error) {
     console.error('Error getting documents:', error);
     throw new Error('Error getting documents');
   }
 }
-
 
 async function getLatestData(device_id) {
   try {

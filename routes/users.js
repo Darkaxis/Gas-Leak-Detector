@@ -1,4 +1,4 @@
-import express from 'express'; 
+import express, { json } from 'express'; 
 import jwt from 'jsonwebtoken';
 import monitorServices from '../services/monitorServices.js';
 const router = express.Router();
@@ -34,10 +34,11 @@ router.get('/admin/devices/status', isAdmin, async (req, res) => {
     const deviceStatus = await Promise.all(
       devices.filter(device => device && device.device_id).map(async (device) => {
         const latestData = await monitorServices.getLatestData(device.device_id);
+        const username = await userServices.getUserByDevice(device.device_id);
         const settings = await monitorServices.getDeviceSettings(device.device_id);
         return {
           device_id: device.device_id,
-          username: device.username || 'Unknown',
+          username: username.username.toString(),
           latest_reading: latestData,
           settings: settings,
           status: latestData ? (latestData.gas_level > 1000 ? 'ALERT' : 'NORMAL') : 'NO_DATA'
@@ -56,19 +57,30 @@ router.get('/admin/leaks', isAdmin, async (req, res) => {
   try {
     const devices = await monitorServices.getAllDevices();
     
-    //find the usernames for each device id
+    // Find the usernames for each device id
     const leakHistory = await Promise.all(
-
       devices.filter(device => device && device.device_id).map(async (device) => {
         const data = await monitorServices.getDataByDevice(device.device_id, 100);
         const username = await userServices.getUserByDevice(device.device_id);
-        const leaks = parseInt(data.filter(reading => reading.gas_level > 1000));
-
+        const leaks = data.filter(reading => {
+          // Make sure to parse gas_level to a number for comparison
+          const gasLevel = parseInt(reading.gas_level);
+          return !isNaN(gasLevel) && gasLevel >= 1000;
+        });
+        
+        // Get most recent leak date if available
+        const latestLeakDate = leaks.length > 0 ? leaks[0].date : null;
+        
         return {
           device_id: device.device_id,
-          username: username.username || 'Unknown',
+          username: username?.username?.toString() || 'Unknown',
           leak_count: leaks.length,
-          leaks: leaks
+          leak_date: latestLeakDate,
+          // leaks: leaks.map(leak => ({
+          //   date: leak.date,
+          //   gas_level: leak.gas_level,
+          //   formatted_date: new Date(leak.date).toLocaleString()
+          // }))
         };
       })
     );
