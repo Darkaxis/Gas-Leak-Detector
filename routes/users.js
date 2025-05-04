@@ -38,7 +38,7 @@ router.get('/admin/devices/status', isAdmin, async (req, res) => {
         const settings = await monitorServices.getDeviceSettings(device.device_id);
         return {
           device_id: device.device_id,
-          username: username.username.toString(),
+          username: username.username,
           latest_reading: latestData,
           settings: settings,
           status: latestData ? (latestData.gas_level > 1000 ? 'ALERT' : 'NORMAL') : 'NO_DATA'
@@ -60,7 +60,7 @@ router.get('/admin/leaks', isAdmin, async (req, res) => {
     // Find the usernames for each device id
     const leakHistory = await Promise.all(
       devices.filter(device => device && device.device_id).map(async (device) => {
-        const data = await monitorServices.getDataByDevice(device.device_id, 100);
+        const data = await monitorServices.getAllData(device.device_id);
         const username = await userServices.getUserByDevice(device.device_id);
         const leaks = data.filter(reading => {
           // Make sure to parse gas_level to a number for comparison

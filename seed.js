@@ -24,10 +24,8 @@ async function generateAndSendHistoricalData() {
     // For each device
     for (const deviceId of DEVICES) {
       // Occasionally generate high readings to simulate gas leaks (10% chance)
-      const isLeak = Math.random() < 0.0;
-      const gasLevel = isLeak 
-        ? Math.floor(1000 + Math.random() * 500).toString()  // Gas leak (1000-1500)
-        : Math.floor(100 + Math.random() * 400).toString();  // Normal reading (100-500)
+    
+      const gasLevel = Math.floor(100 + Math.random() * 400);  
       
       const data = {
         date: isoTime,
@@ -36,7 +34,7 @@ async function generateAndSendHistoricalData() {
       };
       
       try {
-        console.log(`  ${deviceId}: Gas level ${gasLevel}${isLeak ? ' (LEAK DETECTED)' : ''}`);
+      
         const response = await axios.post(serverUrl, data);
         console.log(`  ✅ Data sent for ${deviceId}`);
       } catch (error) {

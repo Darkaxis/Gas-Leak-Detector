@@ -9,7 +9,7 @@ import userServices from '../services/userServices.js';
 
 router.post('/data', (req, res) => {
     const { device_id, gas_level } = req.body;
-  
+    
     const date = new Date().toISOString();
     console.log(`Date: ${date}`);
     console.log(`Device ID: ${device_id}`);

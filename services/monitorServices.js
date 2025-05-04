@@ -16,7 +16,7 @@ async function saveData(date, device_id, gas_level) {
     device_id,
     gas_level
   };
-
+  
 
 
   console.log("Data received: Gas level: ", gas_level);
@@ -25,7 +25,7 @@ async function saveData(date, device_id, gas_level) {
   
   const phone_number = await userServices.getPhoneNumber(device_id);
   for (let i = 0; i < phone_number.length; i++) {
-    const settings = await getDeviceSettings(device_id);
+   const settings = await getDeviceSettings(device_id);
     await semaphore.sendSmsAlert(phone_number[i], settings, gas_level);
 
   }
@@ -57,6 +57,36 @@ async function getData() {
     throw new Error('Error getting documents');
   }
 }
+async function getAllData(device_id){
+
+  try {
+    // Validate device_id
+    if (!device_id) {
+      console.error('Invalid device_id:', device_id);
+      return null;
+    }
+
+    console.log('Getting all data for device:', device_id);
+    const snapshot = await db.collection('sensorData')
+      .where('device_id', '==', device_id)
+      .orderBy('date', 'desc')
+      .get();
+
+    if (snapshot.empty) {
+      return null;
+    }
+
+    return snapshot.docs.map(doc => doc.data());
+  } catch (error) {
+    console.error('Error getting documents:', error);
+    throw new Error('Error getting documents');
+  } 
+
+
+
+
+}
+
 
 async function getDataByDevice(device_id, limit = 24) {
   try {
@@ -273,6 +303,7 @@ async function updateDeviceSettings(device_id, newSettings) {
 export default { 
   saveData, 
   getData, 
+  getAllData,
   getDataByDevice, 
   getLatestData, 
   getDeviceSettings,
