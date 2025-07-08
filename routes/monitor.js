@@ -1,4 +1,3 @@
-
 import express from 'express';
 import jwt from 'jsonwebtoken';
 const router = express.Router();
@@ -7,18 +6,24 @@ import userServices from '../services/userServices.js';
 
 
 
-router.post('/data', (req, res) => {
-    const { device_id, gas_level } = req.body;
-    
-    const date = new Date().toISOString();
-    console.log(`Date: ${date}`);
-    console.log(`Device ID: ${device_id}`);
-    console.log(`Gas Level: ${gas_level}`);
-    
-    monitorService.saveData(date, device_id, gas_level)
-      .then(() => res.send('Data received'))
-      .catch((error) => res.status(500).send('Error saving data'));
-  });
+router.post('/data', async (req, res) => {
+  const { device_id, gas_level } = req.body;
+  const date = new Date().toISOString();
+
+  console.log(`Date: ${date}`);
+  console.log(`Device ID: ${device_id}`);
+  console.log(`Gas Level: ${gas_level}`);
+
+  try {
+    const result = await monitorService.saveData(date, device_id, gas_level);
+    res.send({
+      message: 'Data received',
+      alarmTriggered: result.alarmTriggered
+    });
+  } catch (error) {
+    res.status(500).send('Error saving data');
+  }
+});
 
 
 router.get('/data', (req, res) => {

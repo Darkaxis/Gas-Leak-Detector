@@ -8,8 +8,6 @@ import userServices from './userServices.js';
 // Load environment variables from .env file
 dotenv.config();
 
-
-
 async function saveData(date, device_id, gas_level) {
   const data = {
     date: new Date(date).toISOString(),
@@ -22,7 +20,7 @@ async function saveData(date, device_id, gas_level) {
   console.log("Data received: Gas level: ", gas_level);
   if (gas_level > 1000) {
   console.log('Gas leak detected! Sending SMS alert...');
-  
+  alarmTriggered = true;
   const phone_number = await userServices.getPhoneNumber(device_id);
   for (let i = 0; i < phone_number.length; i++) {
    const settings = await getDeviceSettings(device_id);
@@ -30,17 +28,9 @@ async function saveData(date, device_id, gas_level) {
 
   }
   console.log('Phone number:', phone_number);
- 
-
   
   }
-  return db.collection('sensorData').add(data)
-    .then((docRef) => {
-      console.log('Document written with ID: ', docRef.id);
-    })
-    .catch((error) => {
-      console.error('Error adding document: ', error);
-    });
+   return { alarmTriggered };
 }
 
 async function getData() {

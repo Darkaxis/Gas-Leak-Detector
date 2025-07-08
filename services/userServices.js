@@ -1,4 +1,3 @@
-
 import {encrypt, decrypt} from '../utils/encrypt.js';
 import db  from '../utils/firestoreClient.js';
 
@@ -45,8 +44,7 @@ async function register(username, password, phone_number, device_id) {
       username: username,
       password: encrypt(password),
       phone_number: encrypt(phone_number),
-      device_id: device_id,
-      isAdmin: false
+      device_ids: device_id,
     };
     return db.collection('users').add(data)
     .then((docRef) => {
@@ -66,7 +64,7 @@ function getDevices(user_id) {
             }
             const userData = doc.data();
             
-           return userData.device_id;
+             return userData.device_ids || [];
             
         })
         .catch((error) => {
@@ -131,7 +129,7 @@ async function getPhoneNumber(device_id) {
       return [];
     }
 
-    const snapshot = await db.collection('users').where('device_id', '==', device_id).get();
+    const snapshot = await db.collection('users').where('device_ids', 'array-contains', device_id).get();
     
     if (snapshot.empty) {
       console.log(`No users found with device_id: ${device_id}`);
@@ -139,7 +137,6 @@ async function getPhoneNumber(device_id) {
     }
     
     const phoneNumbers = [];
-    
     snapshot.forEach(doc => {
       const userData = doc.data();
       if (userData.phone_number) {
@@ -155,26 +152,24 @@ async function getPhoneNumber(device_id) {
   }
   }
   async function getUserProfile(user_id) {
-    try {
-      const userRef = db.collection('users').doc(user_id);
-      const user = await userRef.get();
-      if (!user.exists) {
-        throw new Error('User not found');
-      }
-  
-      const userData = user.data();
-      console.log(decrypt(userData.username),decrypt(userData.phone_number,userData.device_id));
-      return {
-        username: decrypt(userData.username),
-        phone_number: decrypt(userData.phone_number),
-        device_id: userData.device_id
-        
-      };
-    } catch (error) {
-      console.error('Error getting user profile: ', error);
-      throw new Error('Error getting user profile');
+  try {
+    const userRef = db.collection('users').doc(user_id);
+    const user = await userRef.get();
+    if (!user.exists) {
+      throw new Error('User not found');
     }
+
+    const userData = user.data();
+    return {
+      username: decrypt(userData.username),
+      phone_number: decrypt(userData.phone_number),
+      device_ids: userData.device_ids || []
+    };
+  } catch (error) {
+    console.error('Error getting user profile: ', error);
+    throw new Error('Error getting user profile');
   }
+}
 
 
     async function isAdmin(user_id) {
@@ -192,11 +187,10 @@ async function getPhoneNumber(device_id) {
   }
   async function getUserByDevice(device_id) {
     try {
-      const snapshot = await db.collection('users').where('device_id', '==', device_id).get();
+      const snapshot = await db.collection('users').where('device_ids', 'array-contains', device_id).get();
       if (snapshot.empty) {
         return null;
       }
-  
       let user = null;
       snapshot.forEach(doc => {
         user = doc.data();
