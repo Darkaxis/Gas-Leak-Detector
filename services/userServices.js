@@ -10,7 +10,6 @@ function login(username, password) {
         }
         
         const user = snapshot.docs[0].data();
-        user.isAdmin = snapshot.docs[0].data().isAdmin || false;
         // Decrypt the password
         const decryptedPassword = decrypt(user.password);
 
@@ -172,19 +171,7 @@ async function getPhoneNumber(device_id) {
 }
 
 
-    async function isAdmin(user_id) {
-    try {
-      const userDoc = await db.collection('users').doc(user_id).get();
-      if (!userDoc.exists) {
-        return false;
-      }
-      const userData = userDoc.data();
-      return userData.isAdmin === true;
-    } catch (error) {
-      console.error('Error checking admin status:', error);
-      return false;
-    }
-  }
+
   async function getUserByDevice(device_id) {
     try {
       const snapshot = await db.collection('users').where('device_ids', 'array-contains', device_id).get();
@@ -213,6 +200,5 @@ async function getPhoneNumber(device_id) {
     changePhoneNumber,
     changePassword,
     getUserInfo,
-    getUserProfile,
-    isAdmin
+    getUserProfile
   };

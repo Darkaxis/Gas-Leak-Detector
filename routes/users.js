@@ -60,12 +60,12 @@ router.post('/login', async (req, res) => {
       const user = await userServices.login(username, password);
       console.log(user);
       const token = jwt.sign({ user }, process.env.JWT_SECRET);
-      const isAdminUser = await userServices.isAdmin(user);
+  
       
       // Return both token and isAdmin status
       res.json({
           token: token,
-          isAdmin: isAdminUser
+  
       });
   } catch (error) {
       console.error('Login error:', error);

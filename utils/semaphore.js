@@ -1,7 +1,6 @@
 import dotenv from 'dotenv';
 import axios from 'axios';
 
-const deviceLocalIp = '192.168.177.3'; // Replace with your device local IP
 
 
 

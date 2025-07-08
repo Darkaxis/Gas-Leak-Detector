@@ -15,7 +15,7 @@ async function saveData(date, device_id, gas_level) {
     gas_level
   };
   
-
+  let alarmTriggered = false;
 
   console.log("Data received: Gas level: ", gas_level);
   if (gas_level > 1000) {
@@ -30,6 +30,20 @@ async function saveData(date, device_id, gas_level) {
   console.log('Phone number:', phone_number);
   
   }
+  //save data to Firestore no encryption
+  try {
+    const encryptedData = JSON.stringify(data);
+    await db.collection('sensorData').add({
+      encryptedData: encrypt(encryptedData),
+      date: data.date,
+      device_id: data.device_id,
+      gas_level: data.gas_level
+    });
+  } catch (error) {
+    console.error('Error saving data to Firestore:', error);
+    throw new Error('Error saving data to Firestore');
+  }
+
    return { alarmTriggered };
 }
 
@@ -289,6 +303,30 @@ async function updateDeviceSettings(device_id, newSettings) {
     throw new Error('Error managing device settings');
   }
 }
+async function updateSettingsForDevices(device_ids, newSettings) {
+  try {
+    const updatePromises = device_ids.map(async (device_id) => {
+      const settingsRef = db.collection('deviceSettings').doc(device_id);
+      const doc = await settingsRef.get();
+
+      if (!doc.exists) {
+        // Create default settings if not exist
+        await getDeviceSettings(device_id);
+      }
+
+      await settingsRef.update({
+        ...newSettings,
+        updated_at: new Date().toISOString()
+      });
+    });
+
+    await Promise.all(updatePromises);
+    console.log('Global settings updated for devices:', device_ids);
+  } catch (error) {
+    console.error('Error updating settings for devices:', error);
+    throw new Error('Error updating settings for devices');
+  }
+}
 
 export default { 
   saveData, 
@@ -299,4 +337,5 @@ export default {
   getDeviceSettings,
   updateDeviceSettings,
   getAllDevices,
+  updateSettingsForDevices
 };

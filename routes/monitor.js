@@ -124,5 +124,28 @@ router.get('/data', (req, res) => {
       .then((data) => res.send(data))
       .catch((error) => res.status(500).send('Error getting data'));
   });
+  router.post('/settings/update/global', async (req, res) => {
+    const token = req.headers['authorization'];
+    if (!token) return res.status(400).send('No token provided');
+    const decoded = jwt.decode(token.replace('Bearer ', ''));
+    const user_id = decoded.user;
+    if (!user_id) return res.status(400).send('Invalid token');
+
+    try {
+      // Get all device IDs for this user
+      const device_ids = await userServices.getDevices(user_id);
+      if (!device_ids || device_ids.length === 0) {
+        return res.status(404).send('No devices found for user');
+      }
+
+      // Update settings for all devices
+      await monitorService.updateSettingsForDevices(device_ids, req.body);
+
+      res.send('Global device settings updated for all devices.');
+    } catch (error) {
+      console.error('Error updating global device settings:', error);
+      res.status(500).send('Error updating global device settings');
+    }
+  });
   
   export default router;
