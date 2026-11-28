@@ -1,0 +1,1047 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SmartGas — Virtual ESP32 IoT Emulator</title>
+  <style>
+    :root {
+      --brand: #0F766E;
+      --brand-dark: #115E59;
+      --brand-soft: #CCFBF1;
+      --brand-soft-text: #0F3F3C;
+      --surface: #F4F7FA;
+      --card: #FFFFFF;
+      --subtle: #F1F5F9;
+      --outline: #E2E8F0;
+      --text: #0F172A;
+      --muted: #64748B;
+      --safe: #059669;
+      --safe-bg: #D1FAE5;
+      --warn: #D97706;
+      --warn-bg: #FEF3C7;
+      --danger: #DC2626;
+      --danger-bg: #FEE2E2;
+      --pcb: #0F172A;
+      --pcb-card: #1E293B;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: linear-gradient(135deg, #64C9E1 0%, #52C277 100%);
+      min-height: 100vh;
+      color: var(--text);
+      padding: 20px;
+    }
+
+    .shell {
+      max-width: 1180px;
+      margin: 0 auto;
+    }
+
+    /* Top Header */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 18px;
+      color: #FFF;
+    }
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-badge {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.22);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .topbar h1 { font-size: 22px; font-weight: 800; letter-spacing: -0.3px; }
+    .topbar p { font-size: 13px; color: #F0FDF4; margin-top: 2px; }
+
+    .conn-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.95);
+      padding: 8px 12px;
+      border-radius: 16px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+    }
+    .conn-bar label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+    .conn-bar input, .conn-bar select {
+      border: 1.5px solid var(--outline);
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      background: var(--subtle);
+      outline: none;
+    }
+    .conn-bar input:focus, .conn-bar select:focus {
+      border-color: var(--brand);
+      background: #FFF;
+    }
+
+    /* Grid Layout */
+    .grid {
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 920px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: 22px;
+      padding: 20px;
+      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.14);
+      margin-bottom: 18px;
+    }
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .card-title { font-size: 16px; font-weight: 800; color: var(--text); }
+    .card-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    /* Virtual ESP32 PCB Panel */
+    .pcb-card {
+      background: var(--pcb);
+      color: #F8FAFC;
+      border-radius: 22px;
+      padding: 20px;
+      box-shadow: 0 14px 34px rgba(15, 23, 42, 0.28);
+      margin-bottom: 18px;
+      border: 1px solid #334155;
+    }
+    .pcb-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .chip-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: #1E293B;
+      border: 1px solid #334155;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #5EEAD4;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+    .led-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .led-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      color: #CBD5E1;
+      font-weight: 600;
+    }
+    .led-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #334155;
+      transition: background 0.08s, box-shadow 0.08s;
+    }
+    .led-dot.power-on { background: #EF4444; box-shadow: 0 0 10px #EF4444; }
+    .led-dot.status-on { background: #38BDF8; box-shadow: 0 0 12px #38BDF8; }
+    .led-dot.alarm-on { background: #F59E0B; box-shadow: 0 0 12px #F59E0B; }
+
+    /* Hardware Actuators Grid */
+    .hw-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 560px) {
+      .hw-grid { grid-template-columns: 1fr; }
+    }
+    .hw-module {
+      background: var(--pcb-card);
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 14px;
+      text-align: center;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .hw-module.triggered {
+      border-color: #EF4444;
+      background: rgba(220, 38, 38, 0.16);
+    }
+    .hw-module .gpio {
+      font-size: 10px;
+      font-family: ui-monospace, Consolas, monospace;
+      color: #94A3B8;
+      margin-bottom: 6px;
+    }
+    .hw-module .hw-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: #F8FAFC;
+      margin-bottom: 8px;
+    }
+    .hw-visual {
+      height: 54px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 8px;
+    }
+
+    /* Animated Valve Handle */
+    .valve-ring {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      border: 3px solid #334155;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      background: #0F172A;
+    }
+    .valve-handle {
+      width: 34px;
+      height: 8px;
+      border-radius: 4px;
+      background: #10B981;
+      transition: transform 0.45s cubic-bezier(.34,1.56,.64,1), background 0.3s;
+    }
+    .hw-module.triggered .valve-handle {
+      transform: rotate(90deg);
+      background: #EF4444;
+    }
+
+    /* Breaker Switch Visual */
+    .breaker-box {
+      width: 52px;
+      height: 30px;
+      border-radius: 8px;
+      background: #0F172A;
+      border: 2px solid #475569;
+      padding: 3px;
+      display: flex;
+      align-items: center;
+    }
+    .breaker-lever {
+      width: 22px;
+      height: 20px;
+      border-radius: 5px;
+      background: #10B981;
+      transform: translateX(20px);
+      transition: transform 0.25s, background 0.25s;
+    }
+    .hw-module.triggered .breaker-lever {
+      transform: translateX(0px);
+      background: #EF4444;
+    }
+
+    /* Buzzer Visual */
+    .buzzer-disc {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: #0F172A;
+      border: 3px solid #475569;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .buzzer-hole {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #475569;
+    }
+    .hw-module.triggered .buzzer-disc {
+      border-color: #F59E0B;
+      animation: pulseBuzz 0.25s infinite alternate;
+    }
+    .hw-module.triggered .buzzer-hole { background: #F59E0B; }
+    @keyframes pulseBuzz {
+      from { transform: scale(1); box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.5); }
+      to { transform: scale(1.08); box-shadow: 0 0 0 10px rgba(245, 158, 11, 0); }
+    }
+
+    .hw-state {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: rgba(16, 185, 129, 0.16);
+      color: #34D399;
+    }
+    .hw-module.triggered .hw-state {
+      background: rgba(239, 68, 68, 0.22);
+      color: #FCA5A5;
+    }
+    .hw-policy {
+      font-size: 10px;
+      color: #94A3B8;
+      margin-top: 6px;
+    }
+
+    /* Physical Reset Button Row */
+    .pcb-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      padding-top: 12px;
+      border-top: 1px solid #334155;
+    }
+    .hold-btn {
+      position: relative;
+      overflow: hidden;
+      flex: 1;
+      min-width: 210px;
+      height: 46px;
+      border-radius: 12px;
+      border: 1.5px solid #475569;
+      background: #1E293B;
+      color: #F8FAFC;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      user-select: none;
+    }
+    .hold-btn .hold-fill {
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 0%;
+      background: rgba(239, 68, 68, 0.55);
+      pointer-events: none;
+    }
+    .hold-btn span { position: relative; z-index: 1; }
+
+    /* Pills & Buttons */
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .pill-safe { background: var(--safe-bg); color: var(--safe); }
+    .pill-warn { background: var(--warn-bg); color: var(--warn); }
+    .pill-danger { background: var(--danger-bg); color: var(--danger); }
+    .pill-neutral { background: var(--subtle); color: var(--muted); }
+
+    .btn {
+      border: none;
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.08s;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: var(--brand); color: #FFF; }
+    .btn-tonal { background: var(--brand-soft); color: var(--brand-soft-text); }
+    .btn-outline { background: transparent; border: 1.5px solid var(--outline); color: var(--text); }
+    .btn-danger { background: var(--danger); color: #FFF; }
+    .btn-dark { background: #334155; color: #F8FAFC; }
+
+    /* Gas Sensor Slider Card */
+    .ppm-hero {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .ppm-num {
+      font-size: 46px;
+      font-weight: 800;
+      letter-spacing: -1px;
+      line-height: 1;
+    }
+    .ppm-unit {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-left: 6px;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--brand);
+      height: 10px;
+      cursor: pointer;
+      margin: 10px 0 6px;
+    }
+    .scale-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 16px;
+    }
+    .presets {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .toggle-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      align-items: center;
+      font-size: 13px;
+      color: var(--muted);
+      font-weight: 600;
+      padding-top: 10px;
+      border-top: 1px solid var(--outline);
+    }
+    .toggle-row label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    /* Metrics Strip */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .stat-box {
+      background: var(--subtle);
+      border: 1px solid var(--outline);
+      border-radius: 14px;
+      padding: 12px;
+      text-align: center;
+    }
+    .stat-val {
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .stat-lbl {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* Serial Monitor */
+    .serial-box {
+      background: #0B1220;
+      color: #E2E8F0;
+      border-radius: 16px;
+      padding: 14px;
+      height: 320px;
+      overflow-y: auto;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.55;
+      border: 1px solid #1E293B;
+    }
+    .log-line { margin-bottom: 3px; word-break: break-word; }
+    .log-time { color: #64748B; margin-right: 6px; }
+    .log-ok { color: #34D399; }
+    .log-warn { color: #FBBF24; }
+    .log-err { color: #F87171; }
+    .log-info { color: #38BDF8; }
+    .log-dim { color: #94A3B8; }
+
+    /* Captive Portal Preview Overlay */
+    .ap-banner {
+      display: none;
+      background: #FEF3C7;
+      border: 1.5px solid #F59E0B;
+      color: #92400E;
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      font-size: 13px;
+      font-weight: 600;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .ap-banner.active { display: flex; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <!-- Top Header -->
+    <div class="topbar">
+      <div class="brand-row">
+        <div class="brand-badge">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="#FFFFFF">
+            <path d="M12,2L4,5v6.09c0,5.05 3.41,9.76 8,10.91 4.59,-1.15 8,-5.86 8,-10.91V5l-8,-3zM12,17c-2.21,0 -4,-1.79 -4,-4 0,-2.13 1.94,-4.45 3.45,-6.1 0.29,-0.32 0.81,-0.32 1.1,0C14.06,8.55 16,10.87 16,13c0,2.21 -1.79,4 -4,4z"/>
+          </svg>
+        </div>
+        <div>
+          <h1>SmartGas IoT Emulator</h1>
+          <p>Virtual ESP32 sensor node for testing backend &amp; Android app</p>
+        </div>
+      </div>
+
+      <div class="conn-bar">
+        <label for="backendUrl">API</label>
+        <input id="backendUrl" type="text" style="width: 210px" />
+        <label for="deviceId">Device</label>
+        <input id="deviceId" type="text" value="DEV-001" style="width: 105px" />
+        <button id="powerBtn" class="btn btn-primary" onclick="togglePower()">Power: ON</button>
+      </div>
+    </div>
+
+    <div id="apBanner" class="ap-banner">
+      <span>AP Config Mode active (<code>GASMONITOR-DEV-001</code>) — WiFi credentials cleared by 5s hard reset.</span>
+      <button class="btn btn-primary" onclick="reconnectSimulatedWifi()">Reconnect WiFi</button>
+    </div>
+
+    <div class="grid">
+      <!-- Left Column: Virtual Hardware + Sensor Controls -->
+      <div>
+        <!-- Virtual ESP32 Board -->
+        <div class="pcb-card">
+          <div class="pcb-head">
+            <span class="chip-label">ESP32-WROOM-32 • <span id="chipDeviceId">DEV-001</span></span>
+            <div class="led-row">
+              <div class="led-item"><span id="pwrLed" class="led-dot power-on"></span>PWR</div>
+              <div class="led-item"><span id="statusLed" class="led-dot"></span>GPIO27</div>
+              <div class="led-item"><span id="leakLed" class="led-dot"></span>ALARM</div>
+            </div>
+          </div>
+
+          <div class="hw-grid">
+            <!-- Motor Valve -->
+            <div id="valveModule" class="hw-module">
+              <div class="gpio">GPIO 2 • VALVE</div>
+              <div class="hw-name">Motor Gas Valve</div>
+              <div class="hw-visual">
+                <div class="valve-ring"><div class="valve-handle"></div></div>
+              </div>
+              <span id="valveStatePill" class="hw-state">OPEN</span>
+              <div id="valvePolicy" class="hw-policy">Auto-shutoff: ON</div>
+            </div>
+
+            <!-- Circuit Breaker -->
+            <div id="breakerModule" class="hw-module">
+              <div class="gpio">GPIO 15 • BREAKER</div>
+              <div class="hw-name">Circuit Breaker</div>
+              <div class="hw-visual">
+                <div class="breaker-box"><div class="breaker-lever"></div></div>
+              </div>
+              <span id="breakerStatePill" class="hw-state">POWER ON</span>
+              <div id="breakerPolicy" class="hw-policy">Auto-cut: ON</div>
+            </div>
+
+            <!-- Piezo Buzzer -->
+            <div id="buzzerModule" class="hw-module">
+              <div class="gpio">GPIO 14 • BUZZER</div>
+              <div class="hw-name">Alarm Buzzer</div>
+              <div class="hw-visual">
+                <div class="buzzer-disc"><div class="buzzer-hole"></div></div>
+              </div>
+              <span id="buzzerStatePill" class="hw-state">SILENT</span>
+              <div class="hw-policy">
+                <label style="cursor:pointer">
+                  <input id="soundToggle" type="checkbox" /> Sound beep
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="pcb-actions">
+            <button id="resetBtn" class="hold-btn" title="Tap to reset gas alarm; hold 5 seconds to wipe WiFi">
+              <div id="holdFill" class="hold-fill"></div>
+              <span id="resetBtnLabel">RESET (GPIO 12) — Tap: Clear Alarm • Hold 5s: Wipe WiFi</span>
+            </button>
+            <button class="btn btn-dark" onclick="syncSettingsNow()">Sync Settings</button>
+          </div>
+        </div>
+
+        <!-- MQ Gas Sensor Controls -->
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">MQ Gas Sensor (GPIO 34)</div>
+              <div class="card-sub">Drag slider or run a scenario to send live readings</div>
+            </div>
+            <span id="severityPill" class="pill pill-safe">Safe</span>
+          </div>
+
+          <div class="ppm-hero">
+            <div>
+              <span id="ppmDisplay" class="ppm-num" style="color: var(--safe)">140</span>
+              <span class="ppm-unit">PPM</span>
+            </div>
+            <button class="btn btn-tonal" onclick="sendReadingNow()">Send POST Now</button>
+          </div>
+
+          <input id="ppmSlider" type="range" min="0" max="2000" step="10" value="140" />
+          <div class="scale-labels">
+            <span>0 Safe</span>
+            <span>500 Moderate</span>
+            <span>1000 Alarm</span>
+            <span>2000 Max</span>
+          </div>
+
+          <div class="presets">
+            <button class="btn btn-outline" onclick="setGasPreset(120)">Normal Air (120)</button>
+            <button class="btn btn-outline" onclick="setGasPreset(680)">Moderate Fumes (680)</button>
+            <button class="btn btn-danger" onclick="setGasPreset(1500)">Gas Leak (1500)</button>
+            <button id="scenarioBtn" class="btn btn-primary" onclick="runLeakScenario()">Simulate Leak → Clear</button>
+          </div>
+
+          <div class="toggle-row">
+            <label><input id="autoSendToggle" type="checkbox" checked /> Auto-POST every 3s</label>
+            <label><input id="noiseToggle" type="checkbox" checked /> Sensor jitter (±8 PPM)</label>
+            <label><input id="wifiConnectedToggle" type="checkbox" checked /> WiFi Connected</label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Firestore Quota Telemetry + Serial Monitor -->
+      <div>
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">Backend &amp; Quota Telemetry</div>
+              <div class="card-sub">Live feedback from <code>/monitor/data</code> &amp; <code>/monitor/settings</code></div>
+            </div>
+            <span id="incidentPill" class="pill pill-neutral">No Active Incident</span>
+          </div>
+
+          <div class="stats-grid">
+            <div class="stat-box">
+              <div id="statPosts" class="stat-val">0</div>
+              <div class="stat-lbl">ESP32 POSTs Sent</div>
+            </div>
+            <div class="stat-box">
+              <div id="statPersisted" class="stat-val" style="color: var(--brand)">0</div>
+              <div class="stat-lbl">Firestore Writes</div>
+            </div>
+            <div class="stat-box">
+              <div id="statSaved" class="stat-val" style="color: var(--safe)">0%</div>
+              <div class="stat-lbl">Writes Saved</div>
+            </div>
+          </div>
+
+          <div class="card-head" style="margin-top: 8px; margin-bottom: 8px;">
+            <div class="card-title" style="font-size: 14px;">Serial Monitor (115200 baud)</div>
+            <button class="btn btn-outline" style="padding: 5px 10px; font-size: 12px;" onclick="clearLogs()">Clear</button>
+          </div>
+
+          <div id="serialLog" class="serial-box"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      powered: true,
+      configMode: false,
+      wifiConnected: true,
+      basePpm: 140,
+      lastMeasuredPpm: 140,
+      leakLatched: false,
+      valveEnabled: true,
+      breakerEnabled: true,
+      postsSent: 0,
+      firestoreWrites: 0,
+      statusLedOn: false,
+      scenarioTimer: null,
+      audioCtx: null,
+      holdStart: null,
+      holdRaf: null,
+      holdTriggered: false
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    // Default API base URL (configurable in top bar)
+    $('backendUrl').value = 'http://localhost:3000';
+
+    function getApiBase() {
+      return $('backendUrl').value.trim().replace(/\/+$/, '');
+    }
+    function getDeviceId() {
+      const id = $('deviceId').value.trim() || 'DEV-001';
+      $('chipDeviceId').textContent = id;
+      return id;
+    }
+
+    function logSerial(msg, cls = '') {
+      const box = $('serialLog');
+      const now = new Date().toLocaleTimeString([], { hour12: false });
+      const line = document.createElement('div');
+      line.className = 'log-line';
+      const t = document.createElement('span');
+      t.className = 'log-time';
+      t.textContent = `[${now}]`;
+      const m = document.createElement('span');
+      m.className = cls;
+      m.textContent = msg;
+      line.appendChild(t);
+      line.appendChild(m);
+      box.appendChild(line);
+      box.scrollTop = box.scrollHeight;
+      while (box.children.length > 150) box.removeChild(box.firstChild);
+    }
+
+    function clearLogs() {
+      $('serialLog').textContent = '';
+    }
+
+    function playBeep(durationMs = 70, freq = 2400) {
+      if (!$('soundToggle').checked) return;
+      try {
+        if (!state.audioCtx) {
+          state.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        const osc = state.audioCtx.createOscillator();
+        const gain = state.audioCtx.createGain();
+        osc.type = 'square';
+        osc.frequency.value = freq;
+        gain.gain.value = 0.04;
+        osc.connect(gain);
+        gain.connect(state.audioCtx.destination);
+        osc.start();
+        setTimeout(() => osc.stop(), durationMs);
+      } catch {}
+    }
+
+    function updateUi() {
+      const ppm = state.lastMeasuredPpm;
+      $('ppmDisplay').textContent = ppm;
+
+      const pill = $('severityPill');
+      if (ppm >= 1000) {
+        $('ppmDisplay').style.color = 'var(--danger)';
+        pill.className = 'pill pill-danger';
+        pill.textContent = 'High Risk';
+      } else if (ppm >= 500) {
+        $('ppmDisplay').style.color = 'var(--warn)';
+        pill.className = 'pill pill-warn';
+        pill.textContent = 'Moderate';
+      } else {
+        $('ppmDisplay').style.color = 'var(--safe)';
+        pill.className = 'pill pill-safe';
+        pill.textContent = 'Safe';
+      }
+
+      // Actuators follow exact firmware applySafetyOutputs() logic
+      const valveTripped = state.powered && state.leakLatched && state.valveEnabled;
+      const breakerTripped = state.powered && state.leakLatched && state.breakerEnabled;
+      const buzzerOn = state.powered && state.leakLatched;
+
+      $('valveModule').classList.toggle('triggered', valveTripped);
+      $('valveStatePill').textContent = valveTripped ? 'CLOSED (90°)' : 'OPEN';
+      $('valvePolicy').textContent = `Auto-shutoff: ${state.valveEnabled ? 'ON' : 'OFF'}`;
+
+      $('breakerModule').classList.toggle('triggered', breakerTripped);
+      $('breakerStatePill').textContent = breakerTripped ? 'TRIPPED OFF' : 'POWER ON';
+      $('breakerPolicy').textContent = `Auto-cut: ${state.breakerEnabled ? 'ON' : 'OFF'}`;
+
+      $('buzzerModule').classList.toggle('triggered', buzzerOn);
+      $('buzzerStatePill').textContent = buzzerOn ? 'BEEPING' : 'SILENT';
+
+      $('pwrLed').classList.toggle('power-on', state.powered);
+      $('leakLed').classList.toggle('alarm-on', buzzerOn);
+      $('apBanner').classList.toggle('active', state.powered && state.configMode);
+
+      $('statPosts').textContent = state.postsSent;
+      $('statPersisted').textContent = state.firestoreWrites;
+      const savedPct = state.postsSent > 0
+        ? Math.round(((state.postsSent - state.firestoreWrites) / state.postsSent) * 100)
+        : 0;
+      $('statSaved').textContent = `${savedPct}%`;
+    }
+
+    function flashSendLed() {
+      $('statusLed').classList.add('status-on');
+      setTimeout(() => {
+        if (!state.statusLedOn) $('statusLed').classList.remove('status-on');
+      }, 90);
+    }
+
+    async function sendReadingNow() {
+      if (!state.powered) return;
+
+      const jitter = $('noiseToggle').checked ? Math.round((Math.random() - 0.5) * 16) : 0;
+      const gasLevel = Math.max(0, state.basePpm + jitter);
+      state.lastMeasuredPpm = gasLevel;
+
+      if (gasLevel >= 1000 && !state.leakLatched) {
+        state.leakLatched = true;
+        logSerial(`LEAK DETECTED (${gasLevel} PPM) — latching alarm & safety relays!`, 'log-err');
+      }
+      updateUi();
+
+      if (state.configMode || !$('wifiConnectedToggle').checked) {
+        logSerial(`Gas Level: ${gasLevel} PPM (offline — local protection active)`, 'log-dim');
+        return;
+      }
+
+      flashSendLed();
+      const device_id = getDeviceId();
+      try {
+        const res = await fetch(`${getApiBase()}/monitor/data`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ device_id, gas_level: gasLevel })
+        });
+        const body = await res.json();
+        state.postsSent++;
+        if (body.persisted) state.firestoreWrites++;
+
+        const inc = body.incident;
+        const incPill = $('incidentPill');
+        if (inc) {
+          if (inc.action === 'opened' || inc.action === 'ongoing') {
+            incPill.className = 'pill pill-danger';
+            incPill.textContent = `Incident ACTIVE (Peak ${inc.peak_gas_level} PPM)`;
+          } else if (inc.action === 'clearing') {
+            incPill.className = 'pill pill-warn';
+            incPill.textContent = 'Incident Clearing (1/2)...';
+          } else if (inc.action === 'resolved') {
+            incPill.className = 'pill pill-safe';
+            incPill.textContent = `Resolved (${inc.duration_seconds}s, Peak ${inc.peak_gas_level})`;
+          }
+        }
+
+        const writeTag = body.persisted ? 'FIRESTORE WRITE' : 'RAM cache only';
+        const incTag = inc ? ` | incident=${inc.action}` : '';
+        logSerial(
+          `POST /monitor/data [${device_id}] ${gasLevel} PPM -> ${res.status} (${writeTag}${incTag})`,
+          body.alarmTriggered ? 'log-err' : (body.persisted ? 'log-ok' : 'log-dim')
+        );
+      } catch (err) {
+        logSerial(`POST /monitor/data FAILED: ${err.message}`, 'log-err');
+      }
+      updateUi();
+    }
+
+    async function syncSettingsNow() {
+      if (!state.powered || state.configMode || !$('wifiConnectedToggle').checked) return;
+      const device_id = getDeviceId();
+      try {
+        const res = await fetch(`${getApiBase()}/monitor/settings`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ device_id })
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        state.valveEnabled = Boolean(data.valve);
+        state.breakerEnabled = Boolean(data.breaker);
+        logSerial(
+          `POST /monitor/settings [${device_id}] -> valve=${state.valveEnabled}, breaker=${state.breakerEnabled}`,
+          'log-info'
+        );
+        updateUi();
+      } catch (err) {
+        logSerial(`Settings sync failed: ${err.message}`, 'log-warn');
+      }
+    }
+
+    function setGasPreset(val) {
+      stopScenario();
+      state.basePpm = val;
+      $('ppmSlider').value = val;
+      state.lastMeasuredPpm = val;
+      updateUi();
+      sendReadingNow();
+    }
+
+    function stopScenario() {
+      if (state.scenarioTimer) {
+        clearInterval(state.scenarioTimer);
+        state.scenarioTimer = null;
+        $('scenarioBtn').textContent = 'Simulate Leak → Clear';
+      }
+    }
+
+    function runLeakScenario() {
+      if (state.scenarioTimer) {
+        stopScenario();
+        return;
+      }
+      const steps = [180, 620, 1250, 1480, 1560, 1410, 920, 420, 150];
+      let idx = 0;
+      $('scenarioBtn').textContent = 'Stop Scenario...';
+      logSerial('Starting automated leak → recovery scenario...', 'log-warn');
+
+      const tick = () => {
+        if (idx >= steps.length) {
+          stopScenario();
+          logSerial('Scenario complete (tap RESET button to silence latched alarm).', 'log-ok');
+          return;
+        }
+        state.basePpm = steps[idx++];
+        $('ppmSlider').value = state.basePpm;
+        sendReadingNow();
+      };
+      tick();
+      state.scenarioTimer = setInterval(tick, 3000);
+    }
+
+    function togglePower() {
+      state.powered = !state.powered;
+      const btn = $('powerBtn');
+      btn.textContent = state.powered ? 'Power: ON' : 'Power: OFF';
+      btn.className = state.powered ? 'btn btn-primary' : 'btn btn-danger';
+      if (state.powered) {
+        state.leakLatched = false;
+        logSerial('ESP32 powered ON — calibrating sensor baseline...', 'log-info');
+        syncSettingsNow();
+      } else {
+        stopScenario();
+        $('statusLed').classList.remove('status-on');
+        logSerial('ESP32 powered OFF', 'log-warn');
+      }
+      updateUi();
+    }
+
+    function reconnectSimulatedWifi() {
+      state.configMode = false;
+      $('wifiConnectedToggle').checked = true;
+      logSerial('WiFi credentials saved to NVS flash — connected to WiFi!', 'log-ok');
+      syncSettingsNow();
+      updateUi();
+    }
+
+    // Shared RESET button (tap < 5s = clear alarm; hold 5s = hard WiFi reset)
+    const resetBtn = $('resetBtn');
+    function startHold(e) {
+      e.preventDefault();
+      if (!state.powered) return;
+      state.holdStart = performance.now();
+      state.holdTriggered = false;
+      const animate = () => {
+        if (state.holdStart === null) return;
+        const elapsed = performance.now() - state.holdStart;
+        const pct = Math.min(100, (elapsed / 5000) * 100);
+        $('holdFill').style.width = `${pct}%`;
+        if (elapsed >= 5000 && !state.holdTriggered) {
+          state.holdTriggered = true;
+          endHold();
+          state.configMode = true;
+          state.leakLatched = false;
+          playBeep(120, 1800);
+          setTimeout(() => playBeep(120, 1800), 180);
+          logSerial('HARD RESET (5s hold): NVS WiFi wiped -> entering GASMONITOR-DEV-001 AP mode', 'log-warn');
+          updateUi();
+          return;
+        }
+        state.holdRaf = requestAnimationFrame(animate);
+      };
+      state.holdRaf = requestAnimationFrame(animate);
+    }
+
+    function endHold() {
+      if (state.holdStart === null) return;
+      const elapsed = performance.now() - state.holdStart;
+      state.holdStart = null;
+      if (state.holdRaf) cancelAnimationFrame(state.holdRaf);
+      $('holdFill').style.width = '0%';
+
+      if (!state.holdTriggered && elapsed >= 50) {
+        state.leakLatched = false;
+        logSerial('Short press RESET: latched alarm & relays cleared (WiFi preserved)', 'log-ok');
+        updateUi();
+      }
+    }
+
+    resetBtn.addEventListener('mousedown', startHold);
+    resetBtn.addEventListener('touchstart', startHold, { passive: false });
+    window.addEventListener('mouseup', endHold);
+    window.addEventListener('touchend', endHold);
+
+    $('ppmSlider').addEventListener('input', (e) => {
+      stopScenario();
+      state.basePpm = Number(e.target.value);
+      state.lastMeasuredPpm = state.basePpm;
+      updateUi();
+    });
+
+    $('deviceId').addEventListener('change', () => {
+      getDeviceId();
+      syncSettingsNow();
+    });
+
+    // Firmware periodic loops
+    setInterval(() => {
+      if (state.powered && $('autoSendToggle').checked) {
+        sendReadingNow();
+      }
+    }, 3000);
+
+    setInterval(() => {
+      if (state.powered) {
+        syncSettingsNow();
+      }
+    }, 15000);
+
+    // Status LED blink cadence matching firmware (1000ms normal, 500ms AP, 200ms offline)
+    let lastLedToggle = 0;
+    setInterval(() => {
+      if (!state.powered) return;
+      const now = Date.now();
+      const interval = state.configMode ? 500 : ($('wifiConnectedToggle').checked ? 1000 : 200);
+      if (now - lastLedToggle >= interval) {
+        lastLedToggle = now;
+        state.statusLedOn = !state.statusLedOn;
+        $('statusLed').classList.toggle('status-on', state.statusLedOn);
+      }
+      if (state.leakLatched) {
+        playBeep(60, 2600);
+      }
+    }, 120);
+
+    // Boot sequence
+    logSerial('Virtual ESP32 booted (fw: sketch_feb5a emulator)', 'log-info');
+    logSerial('Calibrating MQ sensor baseline... OK', 'log-ok');
+    updateUi();
+    syncSettingsNow();
+  </script>
+</body>
+</html>

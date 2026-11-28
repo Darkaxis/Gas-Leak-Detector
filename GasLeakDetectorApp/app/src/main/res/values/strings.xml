@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SmartGas</string>
+    <string name="export_pdf">Export PDF Report</string>
+    <string name="view_history">View history</string>
+    <string name="no_history_message">No readings recorded yet</string>
+    <string name="tap_chart_hint">Tap chart to inspect full history</string>
+    <string name="history_dialog_title">Reading History</string>
+    <string name="history_dialog_subtitle">Pull down to refresh latest readings</string>
+    <string name="close_history">Close</string>
+</resources>

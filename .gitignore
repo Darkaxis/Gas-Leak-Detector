@@ -1,6 +1,56 @@
+# Environment & Secrets (never commit real .env files)
 .env
-/node_modules/
-/package-lock.json
-.env.development
-.env.local
-.env.*.local
+.env.*
+!.env.example
+*serviceAccount*.json
+*firebase-adminsdk*.json
+
+# Node.js / Backend
+node_modules/
+package-lock.json
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Firebase Emulator logs & cache
+.firebase/
+firestore-debug.log
+firebase-debug.log
+ui-debug.log
+emulator-data/
+
+# Android / Gradle
+.gradle/
+**/build/
+local.properties
+*.iml
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+captures/
+.externalNativeBuild/
+.cxx/
+**/.idea/caches
+**/.idea/libraries
+**/.idea/modules.xml
+**/.idea/workspace.xml
+**/.idea/navEditor.xml
+**/.idea/assetWizardSettings.xml
+**/.idea/deploymentTargetSelector.xml
+**/.idea/shelf
+
+# Arduino / ESP32 / PlatformIO build outputs
+.pio/
+*.bin
+*.elf
+*.map
+
+# OS & Editor junk
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.tmp
+*.log

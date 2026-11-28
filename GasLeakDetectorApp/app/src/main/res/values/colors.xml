@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Brand Palette (Deep Safety Teal + Modern Slate) -->
+    <color name="brand_primary">#0F766E</color>
+    <color name="brand_primary_dark">#115E59</color>
+    <color name="brand_primary_container">#CCFBF1</color>
+    <color name="brand_on_primary">#FFFFFF</color>
+    <color name="brand_on_primary_container">#0F3F3C</color>
+
+    <color name="brand_secondary">#0284C7</color>
+    <color name="brand_secondary_container">#E0F2FE</color>
+
+    <!-- Surfaces & Neutrals (Light) -->
+    <color name="surface_bg">#F4F7FA</color>
+    <color name="surface_card">#FFFFFF</color>
+    <color name="surface_subtle">#F1F5F9</color>
+    <color name="outline_subtle">#E2E8F0</color>
+    <color name="nav_bar_bg">#FFFFFF</color>
+
+    <!-- Typography -->
+    <color name="text_primary">#0F172A</color>
+    <color name="text_secondary">#64748B</color>
+    <color name="text_tertiary">#94A3B8</color>
+
+    <!-- Semantic Gas Severity Status -->
+    <color name="status_safe">#059669</color>
+    <color name="status_safe_bg">#D1FAE5</color>
+    <color name="status_warning">#D97706</color>
+    <color name="status_warning_bg">#FEF3C7</color>
+    <color name="status_danger">#DC2626</color>
+    <color name="status_danger_bg">#FEE2E2</color>
+
+    <!-- Legacy Compatibility Aliases -->
+    <color name="black">#0F172A</color>
+    <color name="white">#FFFFFF</color>
+    <color name="colorPrimary">#0F766E</color>
+    <color name="colorSecondary">#64748B</color>
+    <color name="red">#DC2626</color>
+</resources>
